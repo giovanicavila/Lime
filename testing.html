@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+</head>
+<body>
+    <script type="module">
+  import { BrowserVectorDB } from './src/index.ts';
+
+  const db = new BrowserVectorDB();
+  await db.init(p => console.log('Loading model...', p));
+
+  await db.addDocument('The quick brown fox jumps over the lazy dog', {}, 'test');
+  await db.addDocument('TypeScript is a typed superset of JavaScript', {}, 'test');
+
+  const results = await db.search('what is TypeScript?', { k: 2, collection: 'test' });
+  console.log('Results:', results);
+
+  const stats = await db.stats('test');
+  console.log('Stats:', stats);
+</script>
+</body>
+</html>

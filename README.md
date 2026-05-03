@@ -1,3 +1,7 @@
+<img width="1560" height="920" alt="45ed549e-0f09-422c-9aea-4495d603a3b2" src="https://github.com/user-attachments/assets/68eea7e1-4523-43b3-9c5f-a0549ff8d693" />
+
+
+
 # Project Overview — Lime DB
 
 ## What is Lime DB?

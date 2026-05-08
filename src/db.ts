@@ -78,6 +78,25 @@ export class Database {
     return this.getByIndex<ChunkRecord>('chunks', 'collection', collection);
   }
 
+  getChunksByIds(ids: number[]): Promise<ChunkRecord[]> {
+    if (ids.length === 0) return Promise.resolve([]);
+    return new Promise((resolve, reject) => {
+      const tx      = this.db!.transaction('chunks', 'readonly');
+      const store   = tx.objectStore('chunks');
+      const results: ChunkRecord[] = [];
+      let pending   = ids.length;
+
+      for (const id of ids) {
+        const req     = store.get(id);
+        req.onsuccess = () => {
+          if (req.result) results.push(req.result as ChunkRecord);
+          if (--pending === 0) resolve(results);
+        };
+        req.onerror   = () => reject(req.error);
+      }
+    });
+  }
+
   clearCollection(collection: string): Promise<void> {
     const clearStore = (storeName: string): Promise<void> =>
       new Promise((resolve, reject) => {

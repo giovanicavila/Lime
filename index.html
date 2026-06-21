@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lime DB — Test</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, sans-serif; background: #f5f5f5; padding: 2rem; color: #222; }
+    h1 { margin-bottom: .25rem; }
+    .sub { color: #666; margin-bottom: 1.5rem; font-size: .9rem; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; max-width: 1200px; }
+    .card { background: #fff; border-radius: 8px; padding: 1.25rem; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+    .card.full { grid-column: 1 / -1; }
+    .card h2 { font-size: 1.1rem; margin-bottom: .75rem; }
+    textarea, input[type="text"] { width: 100%; padding: .5rem; border: 1px solid #ccc; border-radius: 4px; font: inherit; }
+    textarea { resize: vertical; min-height: 80px; }
+    .row { display: flex; gap: .5rem; margin-bottom: .5rem; align-items: center; }
+    .row input { flex: 1; }
+    button { padding: .5rem 1rem; border: none; border-radius: 4px; cursor: pointer; font: inherit; font-size: .875rem; }
+    button.primary { background: #2563eb; color: #fff; }
+    button.primary:hover { background: #1d4ed8; }
+    button.danger { background: #dc2626; color: #fff; }
+    button.danger:hover { background: #b91c1c; }
+    button.secondary { background: #e5e7eb; color: #222; }
+    button.secondary:hover { background: #d1d5db; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    .progress { margin: .5rem 0; font-size: .875rem; color: #2563eb; }
+    table { width: 100%; border-collapse: collapse; font-size: .875rem; }
+    th, td { text-align: left; padding: .5rem .25rem; border-bottom: 1px solid #eee; }
+    th { font-weight: 600; color: #555; }
+    td { word-break: break-word; }
+    .badge { display: inline-block; padding: .125rem .5rem; border-radius: 999px; font-size: .75rem; background: #e5e7eb; }
+    .badge.blue { background: #dbeafe; color: #1d4ed8; }
+    .badge.green { background: #d1fae5; color: #065f46; }
+    .stat-cards { display: flex; gap: 1rem; }
+    .stat { flex: 1; text-align: center; padding: 1rem; background: #f9fafb; border-radius: 6px; }
+    .stat .num { font-size: 1.75rem; font-weight: 700; color: #2563eb; }
+    .stat .label { font-size: .8rem; color: #666; }
+    .meta { font-size: .75rem; color: #888; margin-top: .25rem; }
+    .result-item { padding: .5rem 0; border-bottom: 1px solid #eee; }
+    .result-item:last-child { border-bottom: none; }
+    .result-item .score { font-weight: 600; color: #2563eb; }
+    pre { background: #f9fafb; padding: .75rem; border-radius: 4px; overflow-x: auto; font-size: .8rem; max-height: 300px; }
+    .tabs { display: flex; gap: 0; margin-bottom: .75rem; }
+    .tabs button { border-radius: 0; background: #f3f4f6; color: #555; }
+    .tabs button.active { background: #fff; color: #222; box-shadow: inset 0 -2px 0 #2563eb; }
+  </style>
+</head>
+<body>
+  <h1>Lime DB</h1>
+  <p class="sub">Vector database — browser test UI</p>
+
+  <div class="grid">
+
+    <!-- Init -->
+    <div class="card full">
+      <h2>1. Init</h2>
+      <button id="btnInit" class="primary">Open Database & Load Model</button>
+      <div id="progress" class="progress"></div>
+    </div>
+
+    <!-- Add Document -->
+    <div class="card">
+      <h2>2. Add Document</h2>
+      <div class="row">
+        <input id="collectionAdd" type="text" value="default" placeholder="collection">
+      </div>
+      <textarea id="textInput" placeholder="Paste text here...">The Eiffel Tower is in Paris, France. It was built in 1889.</textarea>
+      <div class="row" style="margin-top:.5rem">
+        <input id="metaInput" type="text" placeholder='{"source":"wiki"}' value='{"source":"wiki"}'>
+        <button id="btnAdd" class="primary">Index</button>
+      </div>
+      <div id="addResult" class="meta"></div>
+    </div>
+
+    <!-- Quick Samples -->
+    <div class="card">
+      <h2>Samples</h2>
+      <button class="secondary" style="display:block;width:100%;margin-bottom:.5rem" onclick="addSample(1)">Paris / Eiffel Tower</button>
+      <button class="secondary" style="display:block;width:100%;margin-bottom:.5rem" onclick="addSample(2)">Mount Fuji / Japan</button>
+      <button class="secondary" style="display:block;width:100%;margin-bottom:.5rem" onclick="addSample(3)">Amazon River</button>
+      <button class="secondary" style="display:block;width:100%;margin-bottom:.5rem" onclick="addSample(4)">TypeScript / JavaScript</button>
+      <button class="secondary" style="display:block;width:100%" onclick="addSample(5)">React vs Vue</button>
+    </div>
+
+    <!-- Stats -->
+    <div class="card">
+      <h2>Stats</h2>
+      <div class="row">
+        <input id="collectionStats" type="text" value="default">
+        <button id="btnStats" class="secondary">Refresh</button>
+      </div>
+      <div id="statsDisplay">
+        <div class="stat-cards">
+          <div class="stat"><div class="num" id="statDocs">0</div><div class="label">Documents</div></div>
+          <div class="stat"><div class="num" id="statChunks">0</div><div class="label">Chunks</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Clear -->
+    <div class="card">
+      <h2>Clear</h2>
+      <div class="row">
+        <input id="collectionClear" type="text" value="default">
+        <button id="btnClear" class="danger">Clear Collection</button>
+      </div>
+    </div>
+
+    <!-- Documents -->
+    <div class="card full">
+      <h2>Documents</h2>
+      <div class="row">
+        <input id="collectionDocs" type="text" value="default">
+        <button id="btnDocs" class="secondary">List Documents</button>
+      </div>
+      <div id="docsContent"><span class="meta">Click "List Documents"</span></div>
+    </div>
+
+    <!-- Search -->
+    <div class="card full">
+      <h2>Search</h2>
+      <div class="row">
+        <input id="searchQuery" type="text" placeholder="query..." value="What is in Paris?">
+        <input id="collectionSearch" type="text" value="default" style="max-width:140px">
+        <input id="searchK" type="number" value="5" style="max-width:60px">
+        <button id="btnSearch" class="primary">Search</button>
+      </div>
+      <div id="searchResults"><span class="meta">No results yet</span></div>
+    </div>
+
+    <!-- RAG Prompt -->
+    <div class="card full">
+      <h2>RAG Prompt</h2>
+      <button id="btnRag" class="secondary" disabled>Build RAG Prompt (search first)</button>
+      <pre id="ragOutput">Run a search first, then click to generate the prompt.</pre>
+    </div>
+
+  </div>
+
+  <script type="module">
+    import { BrowserVectorDB } from './src/index.ts';
+
+    let db = null;
+    let lastResults = [];
+
+    const $ = id => document.getElementById(id);
+    const status = (msg, color = '#2563eb') => $('progress').innerHTML = `<span style="color:${color}">${msg}</span>`;
+    const meta = (msg) => $('addResult').textContent = msg;
+
+    // ── Init ──────────────────────────────────────────────
+    $('btnInit').onclick = async () => {
+      $('btnInit').disabled = true;
+      $('btnInit').textContent = 'Loading...';
+      status('Opening database & downloading model (~23 MB first time)...');
+      try {
+        db = new BrowserVectorDB();
+        await db.init(p => {
+          if (p?.status === 'progress') {
+            const pct = ((p.loaded / p.total) * 100).toFixed(1);
+            status(`Downloading model... ${pct}%`);
+          }
+        });
+        status('Ready! Database open, model loaded.', '#065f46');
+        $('btnInit').textContent = 'Open Database & Load Model';
+        $('btnInit').disabled = false;
+        await refreshStats();
+      } catch (e) {
+        status(`Error: ${e.message}`, '#dc2626');
+        $('btnInit').textContent = 'Retry';
+        $('btnInit').disabled = false;
+      }
+    };
+
+    // ── Add Document ─────────────────────────────────────
+    $('btnAdd').onclick = async () => {
+      if (!db) return status('Click "Open Database & Load Model" first!', '#dc2626');
+      const text = $('textInput').value.trim();
+      if (!text) return meta('Enter some text.');
+      const collection = $('collectionAdd').value.trim() || 'default';
+      let metadata = {};
+      try { metadata = JSON.parse($('metaInput').value || '{}'); } catch { meta('Invalid JSON metadata'); return; }
+      $('btnAdd').disabled = true;
+      $('btnAdd').textContent = 'Indexing...';
+      try {
+        const result = await db.addDocument(text, metadata, collection);
+        meta(`✅ docId=${result.docId}, chunks=${result.chunks}`);
+        await refreshStats();
+        await listDocs();
+      } catch (e) {
+        meta(`❌ ${e.message}`);
+      }
+      $('btnAdd').disabled = false;
+      $('btnAdd').textContent = 'Index';
+    };
+
+    window.addSample = async (n) => {
+      if (!db) return status('Click "Open Database & Load Model" first!', '#dc2626');
+      const samples = [
+        { text: 'The Eiffel Tower is in Paris, France. It was built in 1889 and is one of the most famous landmarks in the world.', meta: { source: 'wiki', id: 'eiffel' } },
+        { text: 'Mount Fuji is the highest mountain in Japan at 3,776 meters. It is an active stratovolcano and a UNESCO World Heritage site.', meta: { source: 'wiki', id: 'fuji' } },
+        { text: 'The Amazon river is the largest river by discharge volume of water in the world. It flows through Brazil, Peru, and Colombia.', meta: { source: 'wiki', id: 'amazon' } },
+        { text: 'TypeScript is a typed superset of JavaScript that compiles to plain JavaScript. It adds optional static typing and class-based object-oriented programming.', meta: { source: 'wiki', id: 'typescript' } },
+        { text: 'React is a JavaScript library for building user interfaces. Vue.js is a progressive framework for building UIs. Both are popular frontend tools.', meta: { source: 'wiki', id: 'frontend' } },
+      ];
+      const s = samples[n - 1];
+      const collection = $('collectionAdd').value.trim() || 'default';
+      $('btnAdd').disabled = true;
+      $('btnAdd').textContent = 'Indexing...';
+      $('textInput').value = s.text;
+      $('metaInput').value = JSON.stringify(s.meta);
+      try {
+        const result = await db.addDocument(s.text, s.meta, collection);
+        meta(`✅ docId=${result.docId}, chunks=${result.chunks}`);
+        await refreshStats();
+        await listDocs();
+      } catch (e) {
+        meta(`❌ ${e.message}`);
+      }
+      $('btnAdd').disabled = false;
+      $('btnAdd').textContent = 'Index';
+    };
+
+    // ── Stats ────────────────────────────────────────────
+    async function refreshStats() {
+      if (!db) return;
+      const collection = $('collectionStats').value.trim() || 'default';
+      try {
+        const s = await db.stats(collection);
+        $('statDocs').textContent = s.documents;
+        $('statChunks').textContent = s.chunks;
+      } catch {}
+    }
+    $('btnStats').onclick = refreshStats;
+
+    // ── List Documents ───────────────────────────────────
+    async function listDocs() {
+      if (!db) return;
+      const collection = $('collectionDocs').value.trim() || 'default';
+      try {
+        const docs = await db.getDocuments(collection);
+        if (docs.length === 0) {
+          $('docsContent').innerHTML = '<span class="meta">No documents in this collection.</span>';
+          return;
+        }
+        let html = `<table><thead><tr><th>ID</th><th>Collection</th><th>Text (preview)</th><th>Chunks</th><th>Created</th><th></th></tr></thead><tbody>`;
+        for (const d of docs) {
+          html += `<tr>
+            <td>${d.id}</td>
+            <td><span class="badge blue">${d.collection}</span></td>
+            <td>${d.text.length > 100 ? d.text.slice(0, 100) + '…' : d.text}</td>
+            <td><span class="badge green">${d.chunkCount}</span></td>
+            <td>${new Date(d.createdAt).toLocaleString()}</td>
+            <td><button class="danger" style="font-size:.75rem;padding:.2rem .5rem" onclick="deleteDoc(${d.id})">Delete</button></td>
+          </tr>`;
+        }
+        html += '</tbody></table>';
+        $('docsContent').innerHTML = html;
+      } catch (e) {
+        $('docsContent').innerHTML = `<span class="meta" style="color:#dc2626">Error: ${e.message}</span>`;
+      }
+    }
+    $('btnDocs').onclick = listDocs;
+
+    window.deleteDoc = async (id) => {
+      if (!db || !confirm(`Delete document ${id}?`)) return;
+      await db.deleteDocument(id);
+      await refreshStats();
+      await listDocs();
+    };
+
+    // ── Search ───────────────────────────────────────────
+    $('btnSearch').onclick = async () => {
+      if (!db) return status('Click "Open Database & Load Model" first!', '#dc2626');
+      const query = $('searchQuery').value.trim();
+      if (!query) return;
+      const collection = $('collectionSearch').value.trim() || 'default';
+      const k = parseInt($('searchK').value) || 5;
+      $('btnSearch').disabled = true;
+      $('btnSearch').textContent = 'Searching...';
+      try {
+        lastResults = await db.search(query, { k, collection, threshold: 0 });
+        if (lastResults.length === 0) {
+          $('searchResults').innerHTML = '<span class="meta">No results found.</span>';
+        } else {
+          let html = `<div style="margin-bottom:.5rem;font-size:.8rem;color:#666">${lastResults.length} result(s) for "${query}" in "${collection}"</div>`;
+          for (const r of lastResults) {
+            html += `<div class="result-item">
+              <span class="score">${r.score.toFixed(4)}</span>
+              <span class="badge">docId ${r.docId}</span>
+              <span class="badge">chunk ${r.index}</span>
+              <div style="margin-top:.25rem">${r.text}</div>
+            </div>`;
+          }
+          $('searchResults').innerHTML = html;
+        }
+        $('btnRag').disabled = false;
+      } catch (e) {
+        $('searchResults').innerHTML = `<span class="meta" style="color:#dc2626">${e.message}</span>`;
+      }
+      $('btnSearch').disabled = false;
+      $('btnSearch').textContent = 'Search';
+    };
+
+    // ── RAG ──────────────────────────────────────────────
+    $('btnRag').onclick = () => {
+      if (!db || lastResults.length === 0) return;
+      $('ragOutput').textContent = db.ragPrompt($('searchQuery').value, lastResults);
+    };
+
+    // ── Clear ────────────────────────────────────────────
+    $('btnClear').onclick = async () => {
+      if (!db) return;
+      const collection = $('collectionClear').value.trim() || 'default';
+      if (!confirm(`Clear entire collection "${collection}"?`)) return;
+      await db.clearCollection(collection);
+      await refreshStats();
+      await listDocs();
+      $('searchResults').innerHTML = '<span class="meta">Collection cleared.</span>';
+    };
+  </script>
+</body>
+</html>

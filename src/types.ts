@@ -32,6 +32,7 @@ export interface SearchOptions {
   k?: number;
   collection?: string;
   threshold?: number;
+  onProgress?: (current: number, total: number) => void;
 }
 
 export interface AddDocumentResult {

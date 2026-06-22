@@ -84,14 +84,12 @@ export class BrowserVectorDB {
 
   // ── SEARCH ──────────────────────────────────────────────────────
   async search(query: string, options: SearchOptions = {}): Promise<ChunkResult[]> {
-    const { k = 5, collection = 'default', threshold = 0.0 } = options;
+    const { k = 5, collection = 'default', threshold = 0.0, onProgress } = options;
     const queryVec = await this.embedder.embed(query);
 
-    // Lazy build: construct the HNSW index from the database on the first search
-    // call, or after the index was invalidated by a delete/clear operation.
     if (!this.searchIndex.has(collection)) {
       const existing = await this.db.getChunksByCollection(collection);
-      await this.searchIndex.build(collection, existing);
+      await this.searchIndex.build(collection, existing, onProgress);
     }
 
     const hits = this.searchIndex.search(collection, queryVec, k);

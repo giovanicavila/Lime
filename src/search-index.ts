@@ -1,14 +1,6 @@
 import { HNSW } from 'hnsw';
 import type { ChunkRecord } from './types.ts';
 
-const HNSW_M               = 16;
-const HNSW_EF_CONSTRUCTION = 200;
-const HNSW_EF_SEARCH       = 50;
-
-function createIndex(): HNSW {
-  return new HNSW(HNSW_M, HNSW_EF_CONSTRUCTION, null, 'cosine', HNSW_EF_SEARCH);
-}
-
 function cosineSimilarity(a: number[], b: number[]): number {
   let dot = 0, na = 0, nb = 0;
   for (let i = 0; i < a.length; i++) {
@@ -32,18 +24,55 @@ function bruteForceSearch(
 }
 
 export class SearchIndex {
-  private readonly indices  = new Map<string, HNSW>();
-  private readonly fallback = new Map<string, Map<number, number[]>>();
+  private readonly indices       = new Map<string, HNSW>();
+  private readonly fallback      = new Map<string, Map<number, number[]>>();
+  private readonly deletedCounts = new Map<string, number>();
+
+  constructor(
+    private readonly M: number,
+    private readonly efConstruction: number,
+    private readonly efSearch: number,
+    private readonly dirtyThreshold: number,
+  ) {}
+
+  private createIndex(): HNSW {
+    return new HNSW(this.M, this.efConstruction, null, 'cosine', this.efSearch);
+  }
 
   private getOrCreate(collection: string): HNSW | null {
     if (!this.indices.has(collection)) {
       try {
-        this.indices.set(collection, createIndex());
+        this.indices.set(collection, this.createIndex());
       } catch {
         return null;
       }
     }
     return this.indices.get(collection)!;
+  }
+
+  serialize(collection: string): unknown | null {
+    const index = this.indices.get(collection);
+    if (!index) return null;
+    return index.toJSON();
+  }
+
+  deserialize(collection: string, data: unknown): void {
+    const index = HNSW.fromJSON(data);
+    this.indices.set(collection, index);
+  }
+
+  getDeletedCount(collection: string): number {
+    return this.deletedCounts.get(collection) ?? 0;
+  }
+
+  setDeletedCount(collection: string, count: number): void {
+    this.deletedCounts.set(collection, count);
+  }
+
+  isDirty(collection: string, totalChunks: number): boolean {
+    const deleted = this.deletedCounts.get(collection) ?? 0;
+    if (deleted === 0 || totalChunks === 0) return false;
+    return deleted / totalChunks > this.dirtyThreshold;
   }
 
   async build(
@@ -56,7 +85,7 @@ export class SearchIndex {
     this.fallback.set(collection, plain);
 
     try {
-      const index = createIndex();
+      const index = this.createIndex();
       if (chunks.length > 0) {
         await index.buildIndex(
           chunks.map(c => ({ id: c.id!, vector: c.vector })),
@@ -64,6 +93,7 @@ export class SearchIndex {
         );
       }
       this.indices.set(collection, index);
+      this.deletedCounts.set(collection, 0);
     } catch {
       this.indices.delete(collection);
     }
@@ -104,5 +134,6 @@ export class SearchIndex {
   invalidate(collection: string): void {
     this.indices.delete(collection);
     this.fallback.delete(collection);
+    this.deletedCounts.delete(collection);
   }
 }

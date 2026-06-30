@@ -12,6 +12,11 @@ import type {
   ProgressCallback,
 } from './types.ts';
 
+const DEFAULT_M               = 16;
+const DEFAULT_EF_CONSTRUCTION = 200;
+const DEFAULT_EF_SEARCH       = 50;
+const DEFAULT_DIRTY_THRESHOLD = 0.1;
+
 export class BrowserVectorDB {
   private readonly db:          Database;
   private readonly embedder:    Embedder;
@@ -23,15 +28,26 @@ export class BrowserVectorDB {
     const modelName    = config.model        ?? 'Xenova/all-MiniLM-L6-v2';
     const chunkSize    = config.chunkSize    ?? 200;
     const chunkOverlap = config.chunkOverlap ?? 30;
-    
+    const M               = config.M               ?? DEFAULT_M;
+    const efConstruction  = config.efConstruction  ?? DEFAULT_EF_CONSTRUCTION;
+    const efSearch        = config.efSearch        ?? DEFAULT_EF_SEARCH;
+    const dirtyThreshold  = config.dirtyThreshold  ?? DEFAULT_DIRTY_THRESHOLD;
+
     this.db          = new Database(dbName);
     this.embedder    = new Embedder(modelName);
     this.chunker     = new Chunker(chunkSize, chunkOverlap);
-    this.searchIndex = new SearchIndex();
+    this.searchIndex = new SearchIndex(M, efConstruction, efSearch, dirtyThreshold);
   }
 
   async init(onProgress?: ProgressCallback): Promise<this> {
     await this.db.open();
+
+    const indices = await this.db.loadAllHNSWIndices();
+    for (const { collection, data, deletedCount } of indices) {
+      this.searchIndex.deserialize(collection, data);
+      this.searchIndex.setDeletedCount(collection, deletedCount);
+    }
+
     await this.embedder.load(onProgress);
     return this;
   }
@@ -54,8 +70,12 @@ export class BrowserVectorDB {
     for (let i = 0; i < chunks.length; i++) {
       const vector  = await this.embedder.embed(chunks[i]);
       const chunkId = await this.db.addChunk({ docId, collection, metadata, text: chunks[i], vector, index: i });
-      // Insert the new chunk into the in-memory HNSW index incrementally
       await this.searchIndex.addChunk(collection, chunkId, vector);
+    }
+
+    const serialized = this.searchIndex.serialize(collection);
+    if (serialized) {
+      await this.db.saveHNSWIndex(collection, serialized, this.searchIndex.getDeletedCount(collection));
     }
 
     return { docId, chunks: chunks.length };
@@ -70,10 +90,14 @@ export class BrowserVectorDB {
     await this.db.deleteDoc(docId);
     for (const c of chunks) await this.db.deleteChunk(c.id!);
 
-    // HNSW does not support removePoint — invalidate the index so it is
-    // rebuilt from the database on the next search call.
     if (chunks.length > 0) {
-      this.searchIndex.invalidate(chunks[0].collection);
+      const coll = chunks[0].collection;
+      const current = this.searchIndex.getDeletedCount(coll);
+      this.searchIndex.setDeletedCount(coll, current + chunks.length);
+      const serialized = this.searchIndex.serialize(coll);
+      if (serialized) {
+        await this.db.saveHNSWIndex(coll, serialized, this.searchIndex.getDeletedCount(coll));
+      }
     }
   }
 
@@ -90,6 +114,19 @@ export class BrowserVectorDB {
     if (!this.searchIndex.has(collection)) {
       const existing = await this.db.getChunksByCollection(collection);
       await this.searchIndex.build(collection, existing, onProgress);
+      const serialized = this.searchIndex.serialize(collection);
+      if (serialized) {
+        await this.db.saveHNSWIndex(collection, serialized, 0);
+      }
+    } else {
+      const existing = await this.db.getChunksByCollection(collection);
+      if (this.searchIndex.isDirty(collection, existing.length)) {
+        await this.searchIndex.build(collection, existing, onProgress);
+        const serialized = this.searchIndex.serialize(collection);
+        if (serialized) {
+          await this.db.saveHNSWIndex(collection, serialized, 0);
+        }
+      }
     }
 
     const hits = this.searchIndex.search(collection, queryVec, k);

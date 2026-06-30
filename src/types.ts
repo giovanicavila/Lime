@@ -3,6 +3,10 @@ export interface BrowserVectorDBConfig {
   model?: string;
   chunkSize?: number;
   chunkOverlap?: number;
+  M?: number;
+  efConstruction?: number;
+  efSearch?: number;
+  dirtyThreshold?: number;
 }
 
 export interface DocRecord {

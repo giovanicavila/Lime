@@ -101,6 +101,7 @@ Embeds `query` and returns the most similar chunks from the collection.
 | `k` | `number` | `5` | Maximum number of results to return |
 | `collection` | `string` | `'default'` | Collection to search |
 | `threshold` | `number` | `0.0` | Minimum similarity score (0–1) |
+| `onProgress` | `(current, total) => void` | — | Callback for lazy HNSW index rebuild progress |
 
 #### `ChunkResult`
 

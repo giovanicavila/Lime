@@ -98,6 +98,7 @@ Lime/
 ├── docs/
 │   ├── project-overview.md   — this file
 │   ├── indexeddb.md          — how IndexedDB works
-│   └── lime-db-api.md        — full API reference
+│   ├── lime-db-api.md        — full API reference
+│   └── bundle-size.md        — bundle size breakdown
 └── index.html          — dev/test entrypoint
 ```

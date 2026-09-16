@@ -1,5 +1,11 @@
 import type { DocRecord, ChunkRecord } from './types.ts';
 
+export interface HNSWIndexRecord {
+  collection: string;
+  data: unknown;
+  deletedCount: number;
+}
+
 export class Database {
   private db: IDBDatabase | null = null;
   private readonly dbName: string;
@@ -10,7 +16,7 @@ export class Database {
 
   open(): Promise<void> {
     return new Promise((resolve, reject) => {
-      const req = indexedDB.open(this.dbName, 1);
+      const req = indexedDB.open(this.dbName, 2);
 
       req.onupgradeneeded = (e) => {
         const db = (e.target as IDBOpenDBRequest).result;
@@ -24,6 +30,10 @@ export class Database {
           const cs = db.createObjectStore('chunks', { keyPath: 'id', autoIncrement: true });
           cs.createIndex('docId',      'docId',      { unique: false });
           cs.createIndex('collection', 'collection', { unique: false });
+        }
+
+        if (!db.objectStoreNames.contains('hnswIndex')) {
+          db.createObjectStore('hnswIndex', { keyPath: 'collection' });
         }
       };
 
@@ -78,6 +88,25 @@ export class Database {
     return this.getByIndex<ChunkRecord>('chunks', 'collection', collection);
   }
 
+  getChunksByIds(ids: number[]): Promise<ChunkRecord[]> {
+    if (ids.length === 0) return Promise.resolve([]);
+    return new Promise((resolve, reject) => {
+      const tx      = this.db!.transaction('chunks', 'readonly');
+      const store   = tx.objectStore('chunks');
+      const results: ChunkRecord[] = [];
+      let pending   = ids.length;
+
+      for (const id of ids) {
+        const req     = store.get(id);
+        req.onsuccess = () => {
+          if (req.result) results.push(req.result as ChunkRecord);
+          if (--pending === 0) resolve(results);
+        };
+        req.onerror   = () => reject(req.error);
+      }
+    });
+  }
+
   clearCollection(collection: string): Promise<void> {
     const clearStore = (storeName: string): Promise<void> =>
       new Promise((resolve, reject) => {
@@ -92,6 +121,25 @@ export class Database {
         req.onerror = () => reject(req.error);
       });
 
-    return clearStore('chunks').then(() => clearStore('docs'));
+    const clearHNSW = (): Promise<void> =>
+      this.run<void>('hnswIndex', 'readwrite', s => s.delete(collection));
+
+    return clearHNSW().then(() => clearStore('chunks').then(() => clearStore('docs')));
+  }
+
+  saveHNSWIndex(collection: string, data: unknown, deletedCount: number): Promise<void> {
+    return this.run<void>('hnswIndex', 'readwrite', s => s.put({ collection, data, deletedCount }));
+  }
+
+  loadHNSWIndex(collection: string): Promise<HNSWIndexRecord | undefined> {
+    return this.run<HNSWIndexRecord | undefined>('hnswIndex', 'readonly', s => s.get(collection));
+  }
+
+  loadAllHNSWIndices(): Promise<HNSWIndexRecord[]> {
+    return this.run<HNSWIndexRecord[]>('hnswIndex', 'readonly', s => s.getAll());
+  }
+
+  deleteHNSWIndex(collection: string): Promise<void> {
+    return this.run<void>('hnswIndex', 'readwrite', s => s.delete(collection));
   }
 }

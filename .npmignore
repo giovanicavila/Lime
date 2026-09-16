@@ -1,0 +1,6 @@
+src/
+docs/
+*.html
+tsconfig.json
+bun.lock
+.git/

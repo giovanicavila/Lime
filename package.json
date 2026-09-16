@@ -1,0 +1,39 @@
+{
+  "name": "lime-db-js",
+  "version": "0.1.0",
+  "description": "A vector database that runs entirely in the browser using IndexedDB and ONNX embeddings.",
+  "keywords": ["vector-database", "embeddings", "indexeddb", "rag", "semantic-search", "browser", "ai"],
+  "author": "",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup src/index.ts --format esm --dts --out-dir dist",
+    "prepublishOnly": "bun run build",
+    "bundle-size": "node scripts/bundle-size.mjs",
+    "prepare": "husky || true"
+  },
+  "peerDependencies": {
+    "@xenova/transformers": "^2.17.2"
+  },
+  "devDependencies": {
+    "@xenova/transformers": "^2.17.2",
+    "husky": "^9.1.7",
+    "tsup": "^8.0.0",
+    "typescript": "^5.0.0"
+  },
+  "dependencies": {
+    "hnsw": "^1.1.1"
+  }
+}
